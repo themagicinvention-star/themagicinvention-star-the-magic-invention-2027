@@ -33,7 +33,7 @@ create policy "approved owner create team" on public.teams for insert with check
 create policy "members owner/admin read" on public.team_members for select using(public.is_admin() or exists(select 1 from public.teams t join public.accounts a on a.id=t.account_id where t.id=team_id and a.owner_id=auth.uid()));
 create policy "members owner write" on public.team_members for all using(exists(select 1 from public.teams t join public.accounts a on a.id=t.account_id where t.id=team_id and a.owner_id=auth.uid() and a.status='approved')) with check(exists(select 1 from public.teams t join public.accounts a on a.id=t.account_id where t.id=team_id and a.owner_id=auth.uid() and a.status='approved'));
 -- Judges can read only assigned project details; team/member identity is intentionally excluded from judge-facing views.
-create view public.judge_project_details with (security_invoker=true) as select p.id as project_id,p.theme,p.summary,p.problem,p.solution,p.project_file_path,p.video_path,p.image_path from public.projects p join public.assignments a on a.project_id=p.id where a.judge_id=auth.uid();
+create view public.judge_project_details as select p.id as project_id,p.theme,p.summary,p.problem,p.solution,p.project_file_path,p.video_path,p.image_path from public.projects p join public.assignments a on a.project_id=p.id where a.judge_id=auth.uid();
 create policy "project owner/admin read" on public.projects for select using(public.is_admin() or exists(select 1 from public.teams t join public.accounts a on a.id=t.account_id where t.id=team_id and a.owner_id=auth.uid()));
 create policy "project owner submit" on public.projects for insert with check(exists(select 1 from public.teams t join public.accounts a on a.id=t.account_id where t.id=team_id and a.owner_id=auth.uid() and a.status='approved'));
 create policy "admin project update" on public.projects for update using(public.is_admin()) with check(public.is_admin());
@@ -47,7 +47,7 @@ create policy "evaluation judge/admin read" on public.evaluations for select usi
 create policy "judge submit evaluation" on public.evaluations for insert with check(exists(select 1 from public.assignments a where a.id=assignment_id and a.judge_id=auth.uid()));
 create policy "judge update own evaluation" on public.evaluations for update using(exists(select 1 from public.assignments a where a.id=assignment_id and a.judge_id=auth.uid())) with check(exists(select 1 from public.assignments a where a.id=assignment_id and a.judge_id=auth.uid()));
 create policy "admin publish evaluation" on public.evaluations for update using(public.is_admin()) with check(public.is_admin());
-create policy "certificate team/admin read" on public.certificates for select using(published and exists(select 1 from public.teams t where t.id=team_id) or public.is_admin());
+create policy "certificate team/admin read" on public.certificates for select using(public.is_admin() or (published and exists(select 1 from public.teams t join public.accounts a on a.id=t.account_id where t.id=team_id and a.owner_id=auth.uid())));
 create policy "admin manage certificates" on public.certificates for all using(public.is_admin()) with check(public.is_admin());
 -- Storage buckets: create private buckets in Supabase Storage UI: submissions, judge-cvs, certificates.
 -- Never expose service_role keys in the browser. Create first admin profile manually after signup.
